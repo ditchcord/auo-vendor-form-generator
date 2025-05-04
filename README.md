@@ -8,7 +8,7 @@
 ## Quick start
 1. Install Python 3.10 or newer
 2. Clone this repository to your device
-3. Create a **private** folder in the repo and move/copy your vendorData.txt to that folder (so that git pushes won't expose ppl's data)
+3. Create a **private** folder in the repo and move/copy your data.txt to that folder (so that git pushes won't expose ppl's data)
 4. Open main.py
 5. Type the file name of your vendor data when prompted
 6. See output PDFs in the **private** folder
