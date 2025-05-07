@@ -3,35 +3,7 @@ from os.path import isfile
 import csv
 import re
 
-class Money:
-    # Money('5.55', 4) --> '5.59' (self.dollars) or 559 (self.cents)
-    def __init__(self, dollars: str = 0, cents: int = 0):
-        # normalize dollars formatting
-        self.dollars = dollars.strip('$')
-        if '.' not in self.dollars:
-            self.dollars = self.dollars + '.00'
-        elif dollars[-1] == '.':
-            self.dollars = self.dollars + '00'
-        elif dollars[-2] == '.':
-            self.dollars = self.dollars + '0'
-        elif dollars[-3] == '.':
-            pass
-        else:
-            raise TypeError(f'Invalid Dollars Format: {dollars}')
-        
-        # convert to cents
-        self.cents = int(self.dollars[:-3] + self.dollars[-2:])
-        self.cents += cents # add cents
-
-        # convert back to dollars
-        ones = str(self.cents)[:-2]
-        hundredths = str(self.cents)[-2:]
-        if ones == '': ones = '0'
-        self.dollars = ones + '.' + hundredths
-    
-    def __repr__(self):
-        return f'Money({self.dollars})'
-
+from money import Money
 
 class Address:
     def __init__(self, addressData: list):
@@ -55,7 +27,7 @@ class ServiceDate:
         self.date = datetime(int(year),int(month),int(day))
 
         # get units
-        self.units = float(re.sub(r'[^0-9.]', '', rawUnits)) # remove all except numbers and decimal
+        self.units = float(re.sub(r'[^0-9.]', '', rawUnits)) # remove all chars except numbers and decimal
     
     def __repr__(self):
         return f'ServiceDate({self.rawServiceDate})'
