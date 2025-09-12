@@ -1,79 +1,206 @@
 from datetime import datetime
+import os # for folder creation
 from os.path import isfile
 import csv
 import re
 
-from money import Money
+# pip install python-docx
+from docx import Document
 
-class Address:
-    def __init__(self, addressData: list):
-        self.addressData = addressData
-        self.line1 = addressData[0]
-        self.line2 = addressData[1]
-        self.cityStateZip = addressData[2]
-
-    def __repr__(self):
-        return f'Address({self.addressData})'
-
-class ServiceDate:
-    def __init__(self, rawServiceDate: str):
-        # purge spaces
-        self.rawServiceDate = rawServiceDate.replace(' ', '')
-        
-        rawDate, rawUnits = rawServiceDate.split('(')
-        
-        # get date
-        year, month, day = rawDate.split('/')
-        self.date = datetime(int(year),int(month),int(day))
-
-        # get units
-        self.units = float(re.sub(r'[^0-9.]', '', rawUnits)) # remove all chars except numbers and decimal
-    
-    def __repr__(self):
-        return f'ServiceDate({self.rawServiceDate})'
+# local dependencies
+from helpers.money import Money
+from helpers.cmu_cpcs_utils import prettyPrint
 
 class Vendor:
     def __init__(self, vendorData: list):
-        self.type: str = vendorData[0].lower()
+        self.role: str = vendorData[0]
         self.instrument: str = vendorData[1]
-        self.name: str = vendorData[2]
-        self.isCurrentStudent: bool = True if vendorData[3] == 'y' else False
+        self.payeeName: str = vendorData[2]
+        self.isCurrentStudent: str = 'Yes' if vendorData[3] == 'y' else 'No'
         self.phone: str = vendorData[4]
         self.email: str = vendorData[5]
-        self.address = Address(vendorData[6:9])
-        self.costPerUnit = Money(vendorData[9])
-        self.paymentPrediction = Money(vendorData[12])
+        self.addressLine1: str = vendorData[6]
+        self.addressLine2: str = vendorData[7]
+        self.citySTZip: str = vendorData[8]
+        self.hourlyOrPerService: str = vendorData[9]
+        self.unitCost: Money = Money(vendorData[10])
+        self.unitEstimate: str = vendorData[11]
 
-        # service dates
-        noOfDatesToSkip = int(vendorData[11])
-        rawServiceDates: list[str] = vendorData[10].split(',')
-        self.serviceDates: list[ServiceDate] = []
-        for rawServiceDate in rawServiceDates[noOfDatesToSkip:]:
-            self.serviceDates.append(ServiceDate(rawServiceDate))
+    def __str__(self):
+        return (f'{self.role} {self.instrument} {self.payeeName} {self.isCurrentStudent} {self.phone} {self.email} {self.addressLine1} {self.addressLine2} {self.citySTZip} {self.hourlyOrPerService} {self.unitCost} {self.unitEstimate}')
 
-def getFilename() -> str:
+class InvoiceEntry:
+    def __init__(self, invoiceEntryData):
+        self.serviceDate: str = invoiceEntryData[0]
+        self.units: str = invoiceEntryData[1]
+        self.payeeName: str = invoiceEntryData[2]
+
+    def __str__(self):
+        return (f'{self.serviceDate} {self.units} {self.payeeName}')
+
+
+def getFilename(prompt: str) -> str:
     while True:
-        filename = input('\nVendor Data Filename: ')
+        filename = input(f'\n{prompt}')
         print()
 
         if not filename.endswith('.txt'): filename += '.txt'
+        if not filename.startswith('private/'): filename = 'private/' + filename
+
+        filename = f'{filename}'
         if not isfile(filename):
-            # try searching private folder
-            filename = f'private/{filename}'
-            if not isfile(filename):
-                print('Invalid file name')
-                continue
+            print("Invalid file name. File must be in 'private' folder.")
+            continue
         
-        return filename 
+        return filename
+
+def vendorInfo2dListToVendorList(vendorInfo2dList: list[list]) -> list[Vendor]:
+    vendorInfo2dList = vendorInfo2dList[2:] # remove header rows
+
+    vendorList = []
+    for vendorData in vendorInfo2dList:
+        vendorList.append(Vendor(vendorData))
+
+    return vendorList
+
+def invoiceEntries2dListToInvoiceEntriesList(invoice2dList: list[list]) -> list[InvoiceEntry]:
+    invoice2dList = invoice2dList[1:] # remove header row
+    
+    invoiceEntriesList = []
+    for invoiceEntryData in invoice2dList:
+        invoiceEntriesList.append(InvoiceEntry(invoiceEntryData))
+
+    return invoiceEntriesList
+
+def getCurrentFY() -> str:
+    todayDate = datetime.today()
+    
+    currentFY = todayDate.year
+    if 8 <= todayDate.month:
+        currentFY += 1
+    
+    currentFY %= 100 # keep last 2 digits only
+
+    return f'FY{currentFY}'
+
+def generateTextReplacementDict(vendor: Vendor, currentFY: str, textReplacementDicts: list[dict]) -> dict:
+
+    # move CITY, ST ZIP to ADDRESS LINE2 if ADDRESS LINE2 is empty
+    if vendor.addressLine2 == '':
+        addressLine2 = vendor.citySTZip
+        citySTZip = ''
+    else: 
+        addressLine2 = vendor.addressLine2
+        citySTZip = vendor.citySTZip
+
+    FYCostEstimate: str = str(vendor.unitCost * int(vendor.unitEstimate))
+    
+    textReplacementDict: dict = {
+        '[FY??]' : currentFY,
+        '[TODAY DATE YYYY/MM/DD]' : datetime.today().strftime('%Y/%m/%d'),
+
+        '[COACH/GUEST]' : vendor.role,
+        '[COACHING?]' : 'coaching' if vendor.role == 'Coach' else '',
+        '[GUEST PERFORMER?]' : 'guest musician' if vendor.role == 'Guest' else '',
+
+        '[INSTRUMENT]' : vendor.instrument,
+        '[PAYEE NAME]' : vendor.payeeName,
+        '[PHONE]' : vendor.phone,
+        '[EMAIL]' : vendor.email,
+        '[ADDRESS LINE 1]' : vendor.addressLine1,
+        '[ADDRESS LINE 2]' : addressLine2,
+        '[CITY, ST ZIP]' : citySTZip,
+
+        '[UNIT COST]' : str(vendor.unitCost),
+        '[HOUR(S)?]' : 'hour(s)' if vendor.hourlyOrPerService == 'hourly' else '',
+        '[SERVICE(S)?]' : 'service(s)' if vendor.hourlyOrPerService == 'per service' else '',
+
+        '[UNIT ESTIMATE]' : vendor.unitEstimate,
+        '[FY COST ESTIMATE]' : FYCostEstimate,
+
+        '[CURRENT STUDENT?]' : vendor.isCurrentStudent
+    }
+
+    textReplacementDicts.append(textReplacementDict) # cache dicts for each vendor
+    return textReplacementDict
+
+def augmentTextReplacementDict(textReplacementDict: dict, invoiceEntry: InvoiceEntry):
+    textReplacementDict['[INVOICE NO.]'] = '1'
+    textReplacementDict['[SERVICE DATE YYYY/MM/DD]'] = invoiceEntry.serviceDate
+    textReplacementDict['[UNITS]'] = invoiceEntry.units
+    textReplacementDict['[TOTAL COST]'] = str(Money(textReplacementDict['[UNIT COST]']) * int(invoiceEntry.units))
+
+def generatePaymentRequestForm(vendor: Vendor, currentFY: str, folderPath: str, textReplacementDicts: list[dict]):
+    textReplacementDict = generateTextReplacementDict(vendor, currentFY, textReplacementDicts)
+    
+    # make file
+    doc = Document('docTemplates/Payment Request Form Template.docx')
+    for paragraph in doc.paragraphs:
+        for key, value in textReplacementDict.items():
+            if key in paragraph.text:
+                for run in paragraph.runs:
+                    run.text = run.text.replace(key, value)
+
+    # export file
+    filename = f'{vendor.payeeName} {currentFY} Payment Request Form'
+    doc.save(f'{folderPath}/{filename}.docx')
+
+def findCachedTextReplacementDict(payeeName: str, textReplacementDicts) -> dict:
+    for dict in textReplacementDicts:
+        if dict['[PAYEE NAME]'] == payeeName:
+            return dict
+
+def generateInvoice(invoiceEntry: InvoiceEntry, textReplacementDicts: list[dict], folderPath: str):
+    textReplacementDict = findCachedTextReplacementDict(invoiceEntry.payeeName, textReplacementDicts)
+    augmentTextReplacementDict(textReplacementDict, invoiceEntry)
+
+    # make file
+    doc = Document('docTemplates/Invoice Template.docx')
+    for paragraph in doc.paragraphs:
+        for key, value in textReplacementDict.items():
+            if key in paragraph.text:
+                for run in paragraph.runs:
+                    run.text = run.text.replace(key, value)
+
+    # export file
+    filename = f"{textReplacementDict['[PAYEE NAME]']} {textReplacementDict['[FY??]']} Invoice"
+    doc.save(f'{folderPath}/{filename}.docx')
+
+def createFolderInPrivate() -> str:
+    dateTimeNow = datetime.today().strftime('%Y-%m-%d %H-%M-%S')
+    path = f'private/{dateTimeNow}'
+    os.makedirs(path)
+    return path
 
 def main():
-    filename = getFilename()
-    with open(filename) as file:
-        allData: list[list] = list(csv.reader(file, delimiter='\t'))
+    # Process vendor info
+    vendorInfoFilename = getFilename('Vendor Info Filename: ')
+    with open(vendorInfoFilename) as file:
+        vendorInfo2dList: list[list] = list(csv.reader(file, delimiter='\t'))
     
-    vendors = []
-    for vendor in allData:
-        vendors.append(Vendor(vendor))
+    vendorList = vendorInfo2dListToVendorList(vendorInfo2dList)
+
+    # get current FY, make folder
+    currentFY = getCurrentFY()
+    folderPath = createFolderInPrivate()
+
+    # Generate payment request forms
+    textReplacementDicts: list[dict] = [] # cache a list of every text replacement dict created
+    for vendor in vendorList:
+        generatePaymentRequestForm(vendor, currentFY, folderPath, textReplacementDicts)
+
+    # Process invoice entries info
+    invoiceEntriesFilename = getFilename('Invoice Entries Filename: ')
+    with open(invoiceEntriesFilename) as file:
+        invoiceEntries2dList: list[list] = list(csv.reader(file, delimiter='\t'))
+
+    invoiceEntriesList = invoiceEntries2dListToInvoiceEntriesList(invoiceEntries2dList)
+
+    # Generate invoices
+    for invoiceEntry in invoiceEntriesList:
+        generateInvoice(invoiceEntry, textReplacementDicts, folderPath)
 
 if __name__ == "__main__":
     main()
+
+        

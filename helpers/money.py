@@ -18,6 +18,13 @@ class Money:
         resultInCents: int = self.inCents - other.inCents
         return Money('0', resultInCents)
 
+    def __mul__(self, other: int | float):
+        resultInCents: int = self.inCents * other
+        return Money('0', resultInCents)
+    
+    def __str__(self):
+        return self.inDollars # string without dollar sign
+    
     def __repr__(self):
         return f'Money({self.inDollars})'
     
