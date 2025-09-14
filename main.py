@@ -118,17 +118,19 @@ def generateTextReplacementDict(vendor: Vendor, currentFY: str, textReplacementD
         '[UNIT ESTIMATE]' : vendor.unitEstimate,
         '[FY COST ESTIMATE]' : FYCostEstimate,
 
-        '[CURRENT STUDENT?]' : vendor.isCurrentStudent
+        '[CURRENT STUDENT?]' : vendor.isCurrentStudent,
+
+        '[INVOICE NO.]' : '0' # increments when an invoice is made
     }
 
     textReplacementDicts.append(textReplacementDict) # cache dicts for each vendor
     return textReplacementDict
 
 def augmentTextReplacementDict(textReplacementDict: dict, invoiceEntry: InvoiceEntry):
-    textReplacementDict['[INVOICE NO.]'] = '1'
     textReplacementDict['[SERVICE DATE YYYY/MM/DD]'] = invoiceEntry.serviceDate
     textReplacementDict['[UNITS]'] = invoiceEntry.units
     textReplacementDict['[TOTAL COST]'] = str(Money(textReplacementDict['[UNIT COST]']) * int(invoiceEntry.units))
+    textReplacementDict['[INVOICE NO.]'] = str(int(textReplacementDict['[INVOICE NO.]']) + 1) # increment and keep as string
 
 def generatePaymentRequestForm(vendor: Vendor, currentFY: str, folderPath: str, textReplacementDicts: list[dict]):
     textReplacementDict = generateTextReplacementDict(vendor, currentFY, textReplacementDicts)
@@ -163,7 +165,7 @@ def generateInvoice(invoiceEntry: InvoiceEntry, textReplacementDicts: list[dict]
                     run.text = run.text.replace(key, value)
 
     # export file
-    filename = f"{textReplacementDict['[PAYEE NAME]']} {textReplacementDict['[FY??]']} Invoice"
+    filename = f"{textReplacementDict['[PAYEE NAME]']} {textReplacementDict['[FY??]']} Invoice {textReplacementDict['[INVOICE NO.]']}"
     doc.save(f'{folderPath}/{filename}.docx')
 
 def createFolderInPrivate() -> str:
