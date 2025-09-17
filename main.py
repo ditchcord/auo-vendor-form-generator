@@ -2,7 +2,6 @@ from datetime import datetime
 import os # for folder creation
 from os.path import isfile
 import csv
-import re
 
 # pip install python-docx
 from docx import Document
@@ -13,10 +12,16 @@ from helpers.cmu_cpcs_utils import prettyPrint
 
 class Vendor:
     def __init__(self, vendorData: list):
+        # check for completeness
+        if '' in vendorData[:7] or '' in vendorData[8:12]:
+            self.isComplete = False
+            return
+        self.isComplete = True
+        
         self.role: str = vendorData[0]
         self.instrument: str = vendorData[1]
         self.payeeName: str = vendorData[2]
-        self.isCurrentStudent: str = 'Yes' if vendorData[3] == 'y' else 'No'
+        self.isCurrentStudent: str = vendorData[3]
         self.phone: str = vendorData[4]
         self.email: str = vendorData[5]
         self.addressLine1: str = vendorData[6]
@@ -25,7 +30,7 @@ class Vendor:
         self.hourlyOrPerService: str = vendorData[9]
         self.unitCost: Money = Money(vendorData[10])
         self.unitEstimate: str = vendorData[11]
-
+        
     def __str__(self):
         return (f'{self.role} {self.instrument} {self.payeeName} {self.isCurrentStudent} {self.phone} {self.email} {self.addressLine1} {self.addressLine2} {self.citySTZip} {self.hourlyOrPerService} {self.unitCost} {self.unitEstimate}')
 
@@ -59,7 +64,11 @@ def vendorInfo2dListToVendorList(vendorInfo2dList: list[list]) -> list[Vendor]:
 
     vendorList = []
     for vendorData in vendorInfo2dList:
-        vendorList.append(Vendor(vendorData))
+        vendor = Vendor(vendorData)
+
+        # discard vendor if any information is missing
+        if vendor.isComplete:
+            vendorList.append(vendor)
 
     return vendorList
 
@@ -72,7 +81,7 @@ def invoiceEntries2dListToInvoiceEntriesList(invoice2dList: list[list]) -> list[
 
     return invoiceEntriesList
 
-def getCurrentFY() -> str:
+def getCurrentFY() -> str: #eg. 'FY26'
     todayDate = datetime.today()
     
     currentFY = todayDate.year
@@ -92,8 +101,6 @@ def generateTextReplacementDict(vendor: Vendor, currentFY: str, textReplacementD
     else: 
         addressLine2 = vendor.addressLine2
         citySTZip = vendor.citySTZip
-
-    FYCostEstimate: str = str(vendor.unitCost * int(vendor.unitEstimate))
     
     textReplacementDict: dict = {
         '[FY??]' : currentFY,
@@ -111,12 +118,12 @@ def generateTextReplacementDict(vendor: Vendor, currentFY: str, textReplacementD
         '[ADDRESS LINE 2]' : addressLine2,
         '[CITY, ST ZIP]' : citySTZip,
 
-        '[UNIT COST]' : str(vendor.unitCost),
+        '[UNIT COST]' : vendor.unitCost.inDollars,
+        '[UNIT ESTIMATE]' : vendor.unitEstimate,
+        '[FY COST ESTIMATE]' : str(vendor.unitCost * int(vendor.unitEstimate)),
         '[HOUR(S)?]' : 'hour(s)' if vendor.hourlyOrPerService == 'hourly' else '',
         '[SERVICE(S)?]' : 'service(s)' if vendor.hourlyOrPerService == 'per service' else '',
 
-        '[UNIT ESTIMATE]' : vendor.unitEstimate,
-        '[FY COST ESTIMATE]' : FYCostEstimate,
 
         '[CURRENT STUDENT?]' : vendor.isCurrentStudent,
 
@@ -147,15 +154,14 @@ def generatePaymentRequestForm(vendor: Vendor, currentFY: str, folderPath: str, 
     filename = f'{vendor.payeeName} {currentFY} Payment Request Form'
     doc.save(f'{folderPath}/{filename}.docx')
 
-def findCachedTextReplacementDict(payeeName: str, textReplacementDicts) -> dict:
+def findCachedTextReplacementDict(payeeName: str, textReplacementDicts: list[dict]) -> dict | None:
     for dict in textReplacementDicts:
         if dict['[PAYEE NAME]'] == payeeName:
             return dict
+    return None # payee not found (payee information not filled out completely)
+        
 
-def generateInvoice(invoiceEntry: InvoiceEntry, textReplacementDicts: list[dict], folderPath: str):
-    textReplacementDict = findCachedTextReplacementDict(invoiceEntry.payeeName, textReplacementDicts)
-    augmentTextReplacementDict(textReplacementDict, invoiceEntry)
-
+def generateInvoice(vendor: Vendor, currentFY: str, folderPath: str, textReplacementDict: dict):
     # make file
     doc = Document('docTemplates/Invoice Template.docx')
     for paragraph in doc.paragraphs:
@@ -165,11 +171,11 @@ def generateInvoice(invoiceEntry: InvoiceEntry, textReplacementDicts: list[dict]
                     run.text = run.text.replace(key, value)
 
     # export file
-    filename = f"{textReplacementDict['[PAYEE NAME]']} {textReplacementDict['[FY??]']} Invoice {textReplacementDict['[INVOICE NO.]']}"
+    filename = f"{vendor.payeeName} {currentFY} Invoice {textReplacementDict['[INVOICE NO.]']}"
     doc.save(f'{folderPath}/{filename}.docx')
 
 def createFolderInPrivate() -> str:
-    dateTimeNow = datetime.today().strftime('%Y-%m-%d %H-%M-%S')
+    dateTimeNow = datetime.today().strftime('%Y-%m-%d_%H;%M;%S')
     path = f'private/{dateTimeNow}'
     os.makedirs(path)
     return path
@@ -200,7 +206,19 @@ def main():
 
     # Generate invoices
     for invoiceEntry in invoiceEntriesList:
-        generateInvoice(invoiceEntry, textReplacementDicts, folderPath)
+        # find matching text replacement dict
+        textReplacementDict = findCachedTextReplacementDict(invoiceEntry.payeeName, textReplacementDicts)
+        if textReplacementDict is None:
+            continue # payee not found (payee information not filled out completely)
+        augmentTextReplacementDict(textReplacementDict, invoiceEntry)
+
+        # find matching Vendor in vendorList
+        payeeName = textReplacementDict['[PAYEE NAME]']
+        for iterVendor in vendorList:
+            if iterVendor.payeeName == payeeName:
+                vendor = iterVendor
+        # generate
+        generateInvoice(vendor, currentFY, folderPath, textReplacementDict)
 
 if __name__ == "__main__":
     main()

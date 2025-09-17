@@ -10,6 +10,11 @@ class Money:
         self.inCents = dollarsPortionInCents + centsPortion
         self.inDollars = Money.centsToNormalizedDollars(self.inCents)
     
+    def __eq__(self, other): # MUST be Money
+        if self.inCents() == other.inCents():
+            return True
+        return False
+    
     def __add__(self, other):
         resultInCents: int = self.inCents + other.inCents
         return Money('0', resultInCents)
