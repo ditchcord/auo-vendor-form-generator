@@ -7,8 +7,8 @@ class Money:
     def __init__(self, dollarsPortion: str, centsPortion: int = 0):   
         normalizedDollarsPortion = Money.normalizeDollarsFormatting(dollarsPortion)
         dollarsPortionInCents = Money.dollarsToCents(normalizedDollarsPortion)
-        self.inCents = dollarsPortionInCents + centsPortion
-        self.inDollars = Money.centsToNormalizedDollars(self.inCents)
+        self.inCents: int = dollarsPortionInCents + centsPortion
+        self.inDollars: str = Money.centsToNormalizedDollars(self.inCents)
     
     def __eq__(self, other): # MUST be Money
         if self.inCents() == other.inCents():
