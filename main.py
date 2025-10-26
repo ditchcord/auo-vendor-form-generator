@@ -1,3 +1,7 @@
+#
+# J Wells - wellsjason543 at gmail dot com - jwellsuhhuh (Discord)
+#
+
 from datetime import datetime
 import os # for folder creation
 from os.path import isfile
@@ -136,7 +140,7 @@ def generateTextReplacementDict(vendor: Vendor, currentFY: str, textReplacementD
 def augmentTextReplacementDict(textReplacementDict: dict, invoiceEntry: InvoiceEntry):
     textReplacementDict['[SERVICE DATE YYYY/MM/DD]'] = invoiceEntry.serviceDate
     textReplacementDict['[UNITS]'] = invoiceEntry.units
-    textReplacementDict['[TOTAL COST]'] = str(Money(textReplacementDict['[UNIT COST]']) * int(invoiceEntry.units))
+    textReplacementDict['[TOTAL COST]'] = str(Money(textReplacementDict['[UNIT COST]']) * float(invoiceEntry.units))
     textReplacementDict['[INVOICE NO.]'] = str(int(textReplacementDict['[INVOICE NO.]']) + 1) # increment and keep as string
 
 def generatePaymentRequestForm(vendor: Vendor, currentFY: str, folderPath: str, textReplacementDicts: list[dict]):

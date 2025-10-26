@@ -1,6 +1,11 @@
 #
-# Jason H. Wells - wellsjason543 at gmail dot com - jwellsuhhuh (Discord)
+# J Wells - wellsjason543 at gmail dot com - jwellsuhhuh (Discord)
 #
+
+if __name__ != '__main__':
+    from helpers.cmu_cpcs_utils import rounded
+else:
+    from cmu_cpcs_utils import rounded
 
 class Money:
     # Money('5.55', 4) --> '5.59' (self.inDollars) or 559 (self.inCents)
@@ -24,7 +29,7 @@ class Money:
         return Money('0', resultInCents)
 
     def __mul__(self, other: int | float):
-        resultInCents: int = self.inCents * other
+        resultInCents: int = rounded(self.inCents * other)
         return Money('0', resultInCents)
     
     def __str__(self):

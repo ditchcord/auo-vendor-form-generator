@@ -26,7 +26,6 @@ def rounded(d):
         n += 1
     return sign * n
 
-
 def testFunction(fn):
     return fn
 
