@@ -2,13 +2,16 @@
 
 ### Automatically generates Payment Request Forms and invoices for vendors
 
-## Obtaining vendor data and putting it in a .txt
-1. 
+## Obtaining vendor data
+1. Open multiple vendors spreadsheet **coach/guest list** sheet and control/command+A to highlight everything, then copy it
+2. Paste it into an empty .txt file and save it as **vendors.txt**
+3. Open **invoices** sheet and control/command+A to highlight everything, then copy it
+4. Paste it into an empty .txt file and save it as **invoices.txt**
 
 ## Quick start
 1. Install Python 3.10 or newer
 2. Clone this repository to your device
-3. Create a **private** folder in the repo and move/copy your data.txt to that folder (so that git pushes won't expose ppl's data)
+3. Create a folder called **private** in the repo and move/copy your **vendors.txt** and **invoices.txt** to that folder (so that git pushes won't expose ppl's data)
 4. Open main.py
 5. Type the file name of your vendor data when prompted
 6. See output PDFs in the **private** folder
