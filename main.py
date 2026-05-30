@@ -178,8 +178,9 @@ def generateInvoice(vendor: Vendor, currentFY: str, folderPath: str, textReplace
     filename = f"{vendor.payeeName} {currentFY} Invoice {textReplacementDict['[INVOICE NO.]']}"
     doc.save(f'{folderPath}/{filename}.docx')
 
+# creates /private/[dateTimeNow] folder and returns folder path
 def createFolderInPrivate() -> str:
-    dateTimeNow = datetime.today().strftime('%Y-%m-%d_%H;%M;%S')
+    dateTimeNow = datetime.today().strftime('%Y-%m-%d %H:%M:%S')
     path = f'private/{dateTimeNow}'
     os.makedirs(path)
     return path
