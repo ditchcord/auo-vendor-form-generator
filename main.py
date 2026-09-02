@@ -141,11 +141,12 @@ def generateTextReplacementDict(vendor: Vendor, currentFY: str, textReplacementD
     textReplacementDicts.append(textReplacementDict) # cache dicts for each vendor
     return textReplacementDict
 
-def augmentTextReplacementDict(textReplacementDict: dict, invoiceEntry: InvoiceEntry):
+def augmentTextReplacementDict(textReplacementDict: dict, invoiceEntry: InvoiceEntry, isGiftAccount: bool):
     # adds textReplacements needed for the invoice doc and increments the invoice no.
     textReplacementDict['[SERVICE DATE YYYY/MM/DD]'] = invoiceEntry.serviceDate
     textReplacementDict['[UNITS]'] = invoiceEntry.units
     textReplacementDict['[TOTAL COST]'] = str(Money(textReplacementDict['[UNIT COST]']) * float(invoiceEntry.units))
+    textReplacementDict['[ACCOUNT]'] = 'GIFT' if isGiftAccount else 'AGENCY'
     textReplacementDict['[INVOICE NO.]'] = str(int(textReplacementDict['[INVOICE NO.]']) + 1) # increment and keep as string
 
 def generatePaymentRequestForm(vendor: Vendor, currentFY: str, folderPath: str, textReplacementDicts: list[dict]):
@@ -218,6 +219,11 @@ def main():
 
     invoiceEntriesList = invoiceEntries2dListToInvoiceEntriesList(invoiceEntries2dList)
 
+    # What account to charge? Gift/Agency
+    isGiftAccount = input('AGENCY? [leave blank] or GIFT? [type any key]: ')
+    print()
+    isGiftAccount: bool = True if isGiftAccount != '' else False
+
     # Generate invoices
     for invoiceEntry in invoiceEntriesList:
         if not invoiceEntry.isComplete:
@@ -229,7 +235,7 @@ def main():
             continue
 
         # adds textReplacements needed for the invoice doc and increments the invoice no.
-        augmentTextReplacementDict(textReplacementDict, invoiceEntry)
+        augmentTextReplacementDict(textReplacementDict, invoiceEntry, isGiftAccount)
 
         # find matching Vendor in vendorList
         payeeName = textReplacementDict['[PAYEE NAME]']
