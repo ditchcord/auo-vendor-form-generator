@@ -16,7 +16,7 @@ class Money:
         self.inDollars: str = Money.centsToNormalizedDollars(self.inCents)
     
     def __eq__(self, other): # MUST be Money
-        if self.inCents() == other.inCents():
+        if self.inCents == other.inCents:
             return True
         return False
     
