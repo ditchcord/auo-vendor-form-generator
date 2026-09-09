@@ -103,7 +103,7 @@ def getCurrentFY() -> str: # eg. 'FY26'
 
     return f'FY{currentFY}'
 
-def generateTextReplacementDict(vendor: Vendor, currentFY: str, textReplacementDicts: list[dict]) -> dict:
+def generateTextReplacementDict(vendor: Vendor, currentFY: str, textReplacementDicts: list[dict], isGiftAccount: bool) -> dict:
 
     # move CITY, ST ZIP to ADDRESS LINE2 if ADDRESS LINE2 is empty
     if vendor.addressLine2 == '':
@@ -129,10 +129,13 @@ def generateTextReplacementDict(vendor: Vendor, currentFY: str, textReplacementD
         '[ADDRESS LINE 2]' : addressLine2,
         '[CITY, ST ZIP]' : citySTZip,
 
-        '[UNIT COST]' : vendor.unitCost.inDollars,
+        'unitCost' : vendor.unitCost.inDollars,
         '[UNIT ESTIMATE]' : vendor.unitEstimate,
-        '[FY COST ESTIMATE]' : str(vendor.unitCost * int(vendor.unitEstimate)),
+        '[FY COST ESTIMATE]' : '$' + str(vendor.unitCost * int(vendor.unitEstimate)),
+        '[AGENCY FY COST ESTIMATE]' : '$' + str(vendor.unitCost * int(vendor.unitEstimate)) if not isGiftAccount else 'N/A',
+        '[GIFT FY COST ESTIMATE]' : '$' + str(vendor.unitCost * int(vendor.unitEstimate)) if isGiftAccount else 'N/A',
 
+        '[LINE ITEM IF AGENCY]' : 'HONORARIUMS: STUDENT' if not isGiftAccount else 'N/A',
         '[CURRENT STUDENT?]' : vendor.isCurrentStudent,
 
         '[INVOICE NO.]' : '0' # increments when an invoice is made
@@ -145,12 +148,12 @@ def augmentTextReplacementDict(textReplacementDict: dict, invoiceEntry: InvoiceE
     # adds textReplacements needed for the invoice doc and increments the invoice no.
     textReplacementDict['[SERVICE DATE YYYY/MM/DD]'] = invoiceEntry.serviceDate
     textReplacementDict['[UNITS]'] = invoiceEntry.units
-    textReplacementDict['[TOTAL COST]'] = str(Money(textReplacementDict['[UNIT COST]']) * float(invoiceEntry.units))
+    textReplacementDict['[TOTAL COST]'] = '$' + str(Money(textReplacementDict['unitCost']) * float(invoiceEntry.units))
     textReplacementDict['[ACCOUNT]'] = 'GIFT' if isGiftAccount else 'AGENCY'
     textReplacementDict['[INVOICE NO.]'] = str(int(textReplacementDict['[INVOICE NO.]']) + 1) # increment and keep as string
 
-def generatePaymentRequestForm(vendor: Vendor, currentFY: str, folderPath: str, textReplacementDicts: list[dict]):
-    textReplacementDict = generateTextReplacementDict(vendor, currentFY, textReplacementDicts)
+def generatePaymentRequestForm(vendor: Vendor, currentFY: str, folderPath: str, textReplacementDicts: list[dict], isGiftAccount: bool):
+    textReplacementDict = generateTextReplacementDict(vendor, currentFY, textReplacementDicts, isGiftAccount)
     
     # make file
     doc = Document('docTemplates/Payment Request Form Template.docx')
@@ -203,6 +206,11 @@ def main():
     
     vendorList = vendorInfo2dListToVendorList(vendorInfo2dList)
 
+    # What account to charge? Gift/Agency
+    print()
+    isGiftAccount = input('AGENCY? [leave blank] or GIFT? [type any key]: ')
+    isGiftAccount: bool = True if isGiftAccount != '' else False
+    
     # get current FY, make folder
     currentFY = getCurrentFY()
     folderPath = createFolderInPrivate()
@@ -210,7 +218,7 @@ def main():
     # Generate payment request forms (each put in a folder with the vendor's name) 
     textReplacementDicts: list[dict] = [] # cache a list of every text replacement dict created
     for vendor in vendorList:
-        generatePaymentRequestForm(vendor, currentFY, folderPath, textReplacementDicts)
+        generatePaymentRequestForm(vendor, currentFY, folderPath, textReplacementDicts, isGiftAccount)
 
     # Process invoice entries info
     invoiceEntriesFilename = getFilename('Invoice Entries Filename: ')
@@ -218,11 +226,6 @@ def main():
         invoiceEntries2dList: list[list] = list(csv.reader(file, delimiter='\t'))
 
     invoiceEntriesList = invoiceEntries2dListToInvoiceEntriesList(invoiceEntries2dList)
-
-    # What account to charge? Gift/Agency
-    isGiftAccount = input('AGENCY? [leave blank] or GIFT? [type any key]: ')
-    print()
-    isGiftAccount: bool = True if isGiftAccount != '' else False
 
     # Generate invoices
     for invoiceEntry in invoiceEntriesList:
